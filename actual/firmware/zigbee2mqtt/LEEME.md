@@ -43,7 +43,17 @@ En el registro de Zigbee2MQTT debe salir que ha cargado el convertidor, sin erro
 2. Cuando el aparato ya esté vinculado: en el panel, abrir el dispositivo → *Ajustes* →
    campo **icon** = `device_icons/bigdry9000.png`. También vale una dirección web a una imagen.
 
-Si más adelante hay una foto del aparato real, basta con guardarla con el mismo nombre.
+**Con la foto del aparato real**, en vez del dibujo: en el campo **icon** poner directamente la
+dirección de una foto en internet, por ejemplo esta de una tienda (800 × 800):
+
+```
+https://www.lacasadeloutlet.es/wp-content/uploads/2023/10/deshumidificador-cecotec-bigdry-9000-professional-connected-blanco.jpg
+```
+
+Así no hay que copiar la foto, que no es nuestra (por eso no está en este repositorio). Si la
+tienda la quita, el panel vuelve a mostrar el icono genérico: se cambia por otra dirección o por
+`device_icons/bigdry9000.png`. Con una foto propia, basta con guardarla como
+`device_icons/bigdry9000.png`.
 
 ## Vincular el aparato
 
