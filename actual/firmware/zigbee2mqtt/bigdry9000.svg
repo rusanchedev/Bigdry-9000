@@ -52,17 +52,17 @@
     <line x1="180" y1="120" x2="420" y2="120"/>
   </g>
 
-  <!-- rejilla lateral de entrada de aire -->
-  <path d="M336 150 C 336 140 344 134 354 134 L 382 134 C 392 134 398 140 398 150
-           L 394 432 C 394 446 388 454 376 456 L 356 458 C 344 458 338 450 338 438 Z"
+  <!-- rejilla frontal de entrada de aire, centrada -->
+  <path d="M266 150 C 266 140 274 134 284 134 L 316 134 C 326 134 332 140 332 150
+           L 330 434 C 330 448 324 456 312 458 L 288 458 C 276 458 268 450 268 438 Z"
         fill="url(#rejillaLat)" stroke="#b3bbc3" stroke-width="2"/>
   <g stroke="#aab3bc" stroke-width="2.5" stroke-linecap="round">
-    <line x1="347" y1="146" x2="348" y2="446"/>
-    <line x1="355" y1="142" x2="356" y2="450"/>
-    <line x1="363" y1="140" x2="364" y2="452"/>
-    <line x1="371" y1="140" x2="371" y2="452"/>
-    <line x1="379" y1="141" x2="378" y2="450"/>
-    <line x1="387" y1="144" x2="385" y2="446"/>
+    <line x1="277" y1="146" x2="277" y2="446"/>
+    <line x1="285" y1="142" x2="285" y2="450"/>
+    <line x1="293" y1="140" x2="293" y2="452"/>
+    <line x1="301" y1="140" x2="301" y2="452"/>
+    <line x1="309" y1="141" x2="309" y2="450"/>
+    <line x1="317" y1="144" x2="317" y2="446"/>
   </g>
 
   <!-- columna delantera izquierda -->
