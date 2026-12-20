@@ -6,6 +6,8 @@
 - El resto de la placa es igual que la v7: mismas piezas, mismas posiciones y mismas pistas.
 
 DRC (20 de diciembre de 2026): 0 infracciones, 0 sin conectar y 0 diferencias con el esquema.
+Gerber regenerados ese mismo día tras sacar 4 vías de dentro de pads SMD (ver `LEEME_v8.md`):
+no hace falta rellenar vías con resina.
 
 ## Placa desnuda
 

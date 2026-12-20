@@ -26,6 +26,15 @@ Funcionamiento:
 
 Límite: si Q1 se avería en cortocircuito, este corte no actúa.
 
+## Vías fuera de los pads (20 de diciembre de 2026)
+
+PCBWay avisó de 4 vías dentro de pads SMD (heredadas de la v7): U2.1 y U2.6 (USB_DN), R6.1
+(RELAY_K1) y R8.1 (RELAY_K2). En un pad, el estaño se cuela por la vía y la soldadura puede quedar
+floja. Se sacaron de 0,7 a 1,4 mm fuera del pad con un tramo corto de pista en las dos caras
+(`scripts/v8_sacar_vias.py`; comprobación con `scripts/vias_en_pads.py`). Las piezas no se han
+movido: BOM y CPL siguen valiendo. Copia anterior en `historial/v8_antes_vias_en_pad.kicad_pcb`.
+La v7 sigue teniendo esas 4 vías en pad.
+
 ## Comprobaciones
 
 - ERC: 0 errores (solo los 4 avisos de siempre del símbolo 1N4148W).
