@@ -1,0 +1,5 @@
+(fp_lib_table
+  (version 7)
+  (lib (name "Espressif")(type "KiCad")(uri "${KIPRJMOD}/libraries/Espressif.pretty")(options "")(descr "Espressif ESP32-C6 module"))
+  (lib (name "BigDry")(type "KiCad")(uri "${KIPRJMOD}/libraries/BigDry.pretty")(options "")(descr "BigDry specific footprints"))
+)

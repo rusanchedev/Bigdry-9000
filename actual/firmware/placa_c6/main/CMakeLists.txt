@@ -1,0 +1,2 @@
+idf_component_register(SRCS "main.c" "sht40_drv.c" "zumbador_drv.c" "ds18_drv.c" "nivel_drv.c" "red.c" "web.c" "mqtt_ha.c" "zigbee_ha.c" INCLUDE_DIRS "." REQUIRES nvs_flash driver esp_driver_i2c esp_timer log comun_componente esp_wifi esp_netif esp_event esp_http_server mqtt mbedtls app_update bootloader_support esp_app_format espressif__esp-zigbee-lib)
+target_compile_options(${COMPONENT_LIB} PRIVATE -fwrapv)

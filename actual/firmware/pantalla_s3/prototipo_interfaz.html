@@ -1,0 +1,876 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BigDry 9000 – prototipo de la pantalla redonda</title>
+<style>
+  body { margin:0; font-family: system-ui, "Segoe UI", sans-serif; background:#1b1d21; color:#d8dbe0;
+         display:flex; gap:32px; padding:24px; flex-wrap:wrap; justify-content:center; }
+  .panel { background:#25282e; border-radius:12px; padding:16px 20px; width:340px; max-width:86vw; box-sizing:border-box; }
+  h1 { font-size:16px; margin:0 0 12px; } h2 { font-size:13px; margin:14px 0 6px; color:#9aa0aa; font-weight:600; }
+  label { display:block; font-size:13px; margin:8px 0 2px; }
+  select, input[type=range] { width:100%; }
+  #corte { background:#3a3f47; color:#fff; border:0; border-radius:6px; padding:7px 10px; margin:6px 0 2px; cursor:pointer; }
+  .chk { display:flex; gap:8px; align-items:center; }
+  select { background:#1b1d21; color:#d8dbe0; border:1px solid #444; border-radius:6px; padding:6px; }
+  .nota { font-size:12px; color:#8a909a; line-height:1.4; }
+  code { background:#1b1d21; padding:2px 5px; border-radius:4px; font-size:12px; word-break:break-all; }
+  #pantalla { flex:none; align-self:flex-start; position:sticky; top:24px; width:min(480px, 86vw, 92vh); height:auto; aspect-ratio:1/1; border-radius:50%; touch-action:none; background:#000; box-shadow:0 0 0 10px #0e0f11, 0 0 0 12px #333; overflow:hidden; }
+  text { font-family: system-ui, "Segoe UI", sans-serif; user-select:none; }
+  .btn { cursor:pointer; }
+  .btn:hover circle.fondo { filter:brightness(1.25); }
+</style>
+</head>
+<body>
+
+<svg id="pantalla" viewBox="0 0 480 480" aria-label="Pantalla redonda 480 por 480"></svg>
+
+<div class="panel">
+  <h1>Prototipo de la pantalla</h1>
+  <p class="nota">Toca los botones de la pantalla y toca o arrastra el aro para cambiar la humedad objetivo. El interruptor Auto | Ropa activa el modo secado de ropa (35 % fijo y ventilador alto).
+  Abajo puedes forzar cada estado que enviará la placa para ver cómo se ve.</p>
+
+  <h2>Estilo de pantalla</h2>
+  <select id="estilo">
+    <option value="aro">1 · Aro</option>
+    <option value="liquido">2 · Vaso de agua: el agua marca el nivel del depósito</option>
+  </select>
+  <label class="chk"><input type="checkbox" id="zb"> Hay Zigbee y el coordinador da la hora</label>
+  <button id="corte" type="button">Simular corte de luz</button>
+  <label for="btest">Bluetooth (el icono solo sale si está conectado)</label>
+  <select id="btest"><option value="0">Sin conexión · no sale</option><option value="1">Activo / móvil conectado · color</option></select>
+  <label for="zbest">Conexión Zigbee (icono «Zb» junto a la hora)</label>
+  <select id="zbest"><option value="0">Sin vincular · no sale</option><option value="1">Vinculando… · no sale todavía</option><option value="2">Vinculado · color</option><option value="3">Fallo al vincular · no sale</option></select>
+  <label for="wifiest">Conexión WiFi (icono junto a la hora)</label>
+  <select id="wifiest"><option value="0">Sin configurar · no sale</option><option value="1">Conectando… · no sale todavía</option><option value="2">Conectado · color</option><option value="3">Punto de acceso abierto · no sale</option><option value="4">Fallo, reintentando · no sale</option></select>
+  <label for="tema">Modo día / noche</label>
+  <select id="tema"><option value="vivo">Día · colores vivos (turquesa y verde)</option><option value="neutro">Noche · tonos grises tenues, poca luz</option></select>
+  <p class="nota">En la pantalla real se elegirá en Ajustes (botón «Estilo»). Aquí puedes cambiarlo de las dos formas.</p>
+
+  <h2>Estado que envía la placa (<code>STATE</code>)</h2>
+  <label for="estado">Estado</label>
+  <select id="estado">
+    <option value="0">0 · OFF</option>
+    <option value="1">1 · IDLE (humedad alcanzada)</option>
+    <option value="2">2 · WAIT_RESTART (espera del compresor)</option>
+    <option value="3" selected>3 · COOLING</option>
+    <option value="4">4 · DEFROST</option>
+    <option value="5">5 · TANK_FULL</option>
+    <option value="6">6 · FAULT (sensor)</option>
+    <option value="7">Sin respuesta de la placa (más de 3 s)</option>
+  </select>
+  <label for="rh">Humedad: <span id="rhv"></span> %</label>
+  <input type="range" id="rh" min="200" max="950" value="655">
+  <label for="tmp">Temperatura: <span id="tmpv"></span> °C</label>
+  <input type="range" id="tmp" min="50" max="400" value="235">
+  <label for="espera">Espera de seguridad: <span id="esperav"></span> s</label>
+  <input type="range" id="espera" min="0" max="180" value="95">
+
+  <label for="nivel">Nivel de agua del depósito: <span id="nivelv"></span></label>
+  <input type="range" id="nivel" min="0" max="100" value="35">
+  <label><input type="checkbox" id="sinnivel"> Sin sensor de nivel (la placa manda 255 = «sin dato»)</label>
+
+  <h2>Pantalla de reposo</h2>
+  <p class="nota">Con el aparato apagado muestra el logo; al tocar despierta 15 s y vuelve sola.
+  Elige un estado «0 · OFF» para verla.</p>
+  <label for="logo">Cambiar el logo (PNG, JPG o SVG)</label>
+  <input type="file" id="logo" accept="image/*">
+
+  <h2>Última orden enviada por UART</h2>
+  <div id="trama"><code>(ninguna)</code></div>
+  <p class="nota" id="trama_desc"></p>
+</div>
+
+<script>
+// ---------- protocolo (mismo CRC-16/CCITT-FALSE que firmware/comun) ----------
+function crc16(bytes){let c=0xFFFF;for(const b of bytes){c^=b<<8;for(let i=0;i<8;i++)c=(c&0x8000)?((c<<1)^0x1021)&0xFFFF:(c<<1)&0xFFFF;}return c;}
+function trama(tipo,datos){const cuerpo=[datos.length,tipo,...datos];const c=crc16(cuerpo);return [0x7E,...cuerpo,c>>8,c&0xFF];}
+const hex=a=>a.map(b=>b.toString(16).padStart(2,'0')).join('');
+
+// ---------- estado de la interfaz ----------
+const S = { brillo:80, vinc:false, bloq:false, icono:'cubito', verNormalHasta:0, estilo:'aro', power:true, objetivo:50, fan:1, modo:0, pantalla:'principal', despiertaHasta:0, logo:'data:image/png;base64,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' };  // logo_rusanche.png (325x81), fondo #0b1016
+const DESPIERTA_MS = 15000;
+let temporizador=null;
+function despertar(){
+  S.despiertaHasta=Date.now()+DESPIERTA_MS;
+  clearTimeout(temporizador);
+  temporizador=setTimeout(()=>{S.pantalla='principal';dibujar();},DESPIERTA_MS+50);
+}
+const PALETAS={
+  vivo:  {cool:'#2ec4b6', idle:'#35c26b', acento:'#2ec4b6', on:'#35c26b', fan:'#2ec4b6', auto:'#2ec4b6', agua:'#3a9fe0'},
+  neutro:{cool:'#e8eaee', idle:'#c9ced6', acento:'#d9dde3', on:'#e8eaee', fan:'#e8eaee', auto:'#5b6370', agua:'#6f93b3'}
+};
+let TEMA='vivo';
+const TEMAS={vivo:'Día',neutro:'Noche'};
+// Hora de España (Europe/Madrid, con cambio verano/invierno). En el aparato la daría un servidor NTP (es.pool.ntp.org).
+// HORA: si hay Zigbee, la da el coordinador (hora de España); si no, se pone a mano y la pantalla la mantiene mientras tenga corriente.
+// Tras un corte de luz, sin Zigbee, vuelve a «--:--» hasta que se ponga otra vez.
+const TZ='Europe/Madrid';
+S.zb=false; S.manual={base:null,t0:0};          // manual: minutos desde el lunes 00:00 en el momento t0
+const DIAS=['lunes','martes','miércoles','jueves','viernes','sábado','domingo'];
+const LET=['L','M','X','J','V','S','D'];
+function madridAhora(){const d=new Date(new Date().toLocaleString('en-US',{timeZone:TZ}));return ((d.getDay()+6)%7)*1440+d.getHours()*60+d.getMinutes();}
+S.manual={base:madridAhora(),t0:Date.now()};
+function minutosSemana(){                       // minutos desde el lunes 00:00, o null si no hay hora
+  if(S.zb)return madridAhora();
+  if(S.manual.base===null)return null;
+  return (S.manual.base+Math.floor((Date.now()-S.manual.t0)/60000))%10080;
+}
+function minutosHoy(){const w=minutosSemana();return w===null?null:w%1440;}
+const hhmm=()=>{const m=minutosHoy();return m===null?'--:--':String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');};
+const fechaTxt=()=>{const w=minutosSemana();if(w===null)return 'sin hora';return S.zb?new Date().toLocaleDateString('es-ES',{timeZone:TZ,weekday:'long',day:'numeric',month:'long'}):DIAS[Math.floor(w/1440)];};
+const hm=m=>String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+
+// ---------- PROGRAMACIÓN SEMANAL ----------
+// Periodos de funcionamiento: dentro del periodo el aparato está encendido con su humedad objetivo; fuera, apagado.
+// Se decide por la hora actual (no por «eventos»), así tras un corte de luz retoma lo que toca. Sin hora conocida, la programación no actúa.
+S.progs=[{on:true,dias:[1,1,1,1,1,0,0],ini:8*60,fin:22*60,obj:50,modo:0,fan:1},{on:false,dias:[0,0,0,0,0,1,1],ini:10*60,fin:20*60,obj:55,modo:0,fan:0}];
+S.progSel=0;
+function progActual(){const w=minutosSemana();return w===null?null:progEn(w);}   // índice del periodo activo, -1 ninguno, null si no hay hora
+function progEn(w){
+  w=w%10080; const d=Math.floor(w/1440), m=w%1440;
+  for(let i=0;i<S.progs.length;i++){const q=S.progs[i]; if(!q.on)continue;
+    if(q.ini<q.fin){ if(q.dias[d]&&m>=q.ini&&m<q.fin)return i; }
+    else { if((q.dias[d]&&m>=q.ini)||(q.dias[(d+6)%7]&&m<q.fin))return i; } }   // cruza medianoche
+  return -1;
+}
+let progUltimo; 
+function aplicarProg(){                         // solo actúa cuando cambia el periodo: un cambio manual vale hasta el siguiente cambio
+  if(!S.progs.some(q=>q.on)){progUltimo=undefined;return;}
+  const a=progActual(); if(a===null||a===progUltimo)return; progUltimo=a;
+  if(a>=0){const q=S.progs[a]; S.power=true; S.modo=q.modo; if(!q.modo){S.objetivo=q.obj; S.fan=q.fan;}} else S.power=false;
+  enviarSet(); dibujar();
+}
+const progReevaluar=()=>{progUltimo=undefined;aplicarProg();};
+const relojTxt=()=>hhmm();
+function progTxt(){                             // aviso de programación: qué está pasando y cuándo cambia
+  if(!S.progs.some(q=>q.on))return '';
+  const w=minutosSemana(); if(w===null)return 'Programación sin hora · no actúa';
+  const cur=progEn(w); let t=1; while(t<=10080&&progEn(w+t)===cur)t++;
+  if(t>10080)return cur>=0?'Programado · siempre encendido':'';
+  const w2=(w+t)%10080, d=Math.floor(w) ,d0=Math.floor(w/1440), d2=Math.floor(w2/1440);
+  const cuando=d2===d0?'':(d2===(d0+1)%7?'mañana ':DIAS[d2].slice(0,3)+' ');
+  return cur>=0?`Programado · apaga ${cuando||'a las '}${hm(w2%1440)}`:`Programado · enciende ${cuando}${hm(w2%1440)}`;
+}
+let progVerHasta=0;
+function progCorto(){                            // versión compacta: ▲ = enciende, ▼ = apaga, y la hora del próximo cambio
+  const t=progTxt(); if(!t)return '';
+  if(/sin hora/.test(t))return 'Prog · sin hora';
+  if(/siempre/.test(t))return 'Prog · siempre';
+  const m=t.match(/(apaga|enciende) (?:(mañana|\w{3}) |a las )?(\d\d:\d\d)/); if(!m)return t;
+  return (m[1]==='apaga'?'▼ ':'▲ ')+(m[2]?m[2]+' ':'')+m[3];
+}
+function iconoCalendario(x,y,col){              // calendario pequeño (≈16 px)
+  const g=el('g',{'pointer-events':'none'});
+  el('rect',{x:x-8,y:y-7,width:16,height:15,rx:3,fill:'none',stroke:col,'stroke-width':2},g);
+  el('path',{d:`M ${x-8} ${y-2} H ${x+8} M ${x-4} ${y-10} V ${y-5} M ${x+4} ${y-10} V ${y-5}`,stroke:col,'stroke-width':2,fill:'none','stroke-linecap':'round'},g);
+  el('circle',{cx:x,cy:y+3,r:1.6,fill:col},g);
+}
+function progAviso(){}   // el aviso de programación ya es el icono de calendario (+ resumen a pantalla completa)
+const diasTxt=d=>{const n=d.reduce((a,b)=>a+b,0); if(n===7)return 'Todos'; if(n===0)return 'Ningún día';
+  if(d.join('')==='1111100')return 'L–V'; if(d.join('')==='0000011')return 'S–D'; return LET.filter((_,i)=>d[i]).join(' ');};
+// la hora ya no se dibuja en la pantalla principal (solo en reposo); aquí queda el icono de conexión
+function reloj(y,col){ iconosRed(y); }
+
+// iconos de conexión junto a la hora: gris = sin conexión, color = conectado, ámbar = en curso, rojo = fallo
+function iconosRed(y){
+  // Fila centrada: solo salen los iconos que están activos (calendario con programas, WiFi, Zigbee y Bluetooth conectados).
+  // Si no hay conexión, no se dibuja. Los estados «conectando» o «fallo» se ven en Ajustes.
+  const c=PAL(), col=c.cool, yc=y;
+  const lista=[];
+  if(S.progs.some(q=>q.on)) lista.push('cal');
+  if(+$('wifiest').value===2) lista.push('wifi');
+  if(+$('zbest').value===2) lista.push('zb');
+  if(+$('btest').value===1) lista.push('bt');
+  lista.forEach((t,i)=>{
+    const x=CX+(i-(lista.length-1)/2)*34, g=el('g',{'pointer-events':'none'});
+    if(t==='cal'){
+      iconoCalendario(x,yc+1,col);
+      const hit=el('rect',{x:x-18,y:yc-18,width:36,height:36,fill:'transparent',class:'btn',style:'cursor:pointer'});
+      hit.addEventListener('click',ev=>{ev.stopPropagation();abrirProgRes();});
+    } else if(t==='wifi'){
+      for(const r of [13,8.5,4]){ const a=Math.PI/4; el('path',{d:`M ${x-r*Math.sin(a)} ${yc-r*Math.cos(a)+5.5} A ${r} ${r} 0 0 1 ${x+r*Math.sin(a)} ${yc-r*Math.cos(a)+5.5}`,stroke:col,'stroke-width':2.3,fill:'none','stroke-linecap':'round'},g); }
+      el('circle',{cx:x,cy:yc+5.5,r:1.8,fill:col},g);
+    } else if(t==='zb'){
+      el('path',{d:'M11.988 0a11.85 11.85 0 00-8.617 3.696c7.02-.875 11.401-.583 13.289-.34 3.752.583 3.558 3.404 3.558 3.404L8.237 19.112c2.299.22 6.897.366 13.796-.631a11.86 11.86 0 001.912-6.469C23.945 5.374 18.595 0 11.988 0zm.232 4.31c-2.451-.014-5.772.146-9.963.723C.854 7.003.055 9.41.055 12.012.055 18.626 5.38 24 11.988 24c3.63 0 6.85-1.63 9.053-4.182-7.286.948-11.813.631-13.75.388-3.775-.56-3.557-3.404-3.557-3.404L15.691 4.474a38.635 38.635 0 00-3.471-.163Z',fill:col,transform:`translate(${x-8} ${yc-8}) scale(.67)`},g);   // Simple Icons, CC0; la marca es de la CSA
+    } else {
+      el('path',{d:`M ${x-5} ${yc-5} L ${x+5} ${yc+5} L ${x} ${yc+10} V ${yc-10} L ${x+5} ${yc-5} L ${x-5} ${yc+5}`,stroke:col,'stroke-width':2.2,fill:'none','stroke-linecap':'round','stroke-linejoin':'round'},g);
+    }
+  });
+}
+setInterval(()=>{document.querySelectorAll('.reloj').forEach(n=>{n.textContent=n.dataset.p?relojTxt():hhmm();});aplicarProg();document.querySelectorAll('.progtxt').forEach(n=>{n.textContent=progTxt();});document.querySelectorAll('.progcorto').forEach(n=>{n.textContent=progCorto();});document.querySelectorAll('.fecha').forEach(n=>{n.textContent=fechaTxt();});},3000);
+PALETAS.gris={cool:'#8a909a', idle:'#8a909a', acento:'#8a909a', on:'#8a909a', fan:'#8a909a', auto:'#5b6370', agua:'#5d6672'};
+// Si se apaga con el botón, la placa pasa a OFF y la pantalla lo muestra (salvo que no haya conexión con la placa).
+const estadoEf=()=>{const e=+$('estado').value;return (e===7||S.power)?e:0;};
+const apagadoUI=()=>estadoEf()!==7&&(!S.power||+$('estado').value===0);       // aparato apagado: toda la interfaz en grises
+const PAL=()=>apagadoUI()?PALETAS.gris:PALETAS[TEMA];
+const COLORES = {
+  0:['#6b7078','Apagado'], 1:['#35c26b','Humedad alcanzada'], 2:['#f0b429','Espera de seguridad'],
+  3:['#2ec4b6','Deshumidificando'], 4:['#ff8a3d','Desescarche'], 5:['#ff4d4d','Depósito lleno'],
+  6:['#ff4d4d','Fallo del sensor'], 7:['#ff4d4d','Sin conexión con la placa']
+};
+function aplicarTema(){COLORES[1][0]=PALETAS[TEMA].idle; COLORES[3][0]=PALETAS[TEMA].cool;}   // siempre la paleta del tema, aunque esté apagado
+const $ = id => document.getElementById(id);
+const svg = $('pantalla');
+const NS='http://www.w3.org/2000/svg';
+
+function el(tag,attrs,parent,text){const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);if(text!==undefined)e.textContent=text;(parent||svg).appendChild(e);return e;}
+
+// aro de 270° con hueco abajo: de 135° (abajo-izquierda) a 405° (abajo-derecha), sentido horario
+const CX=240, CY=240, R=212, A0=135, A1=405;
+function punto(ang,r){const a=ang*Math.PI/180;return [CX+r*Math.cos(a),CY+r*Math.sin(a)];}
+function arco(a0,a1,r){const [x0,y0]=punto(a0,r),[x1,y1]=punto(a1,r);return `M ${x0} ${y0} A ${r} ${r} 0 ${a1-a0>180?1:0} 1 ${x1} ${y1}`;}
+const aTarget = v => A0 + (v-30)/50*(A1-A0);
+
+function enviarSet(){
+  const t=trama(0x02,[S.power?1:0,S.objetivo,S.fan,S.modo]);
+  $('trama').innerHTML='<code>'+hex(t)+'</code>';
+  $('trama_desc').textContent=`SET · encendido=${S.power?1:0} · objetivo=${S.objetivo} % · ventilador=${S.fan?'alta':'baja'} · modo=${S.modo?'Ropa (la placa aplica 35 % y alta)':'Auto'}`;
+}
+function enviarPair(){
+  const t=trama(0x03,[]);
+  $('trama').innerHTML='<code>'+hex(t)+'</code>';
+  $('trama_desc').textContent='PAIR_START · iniciar vinculación Zigbee';
+}
+
+function dibujar(){ dibujarBase(); if(S.bloq)capaBloqueo(); }
+// BLOQUEO INFANTIL: se activa en Ajustes; con él puesto la pantalla solo informa. Se quita manteniendo pulsado 5 s en cualquier parte.
+const T_DESBLOQUEO=5000;
+// El estado de la pulsación es global: la pantalla puede redibujarse a mitad del toque y el «soltar» se detecta en toda la ventana.
+const hold={t0:0,raf:0,g:null,arco:null,cuenta:null};
+function pararBloq(){cancelAnimationFrame(hold.raf);hold.t0=0;if(hold.g){hold.g.remove();}hold.g=hold.arco=hold.cuenta=null;}
+for(const e of ['pointerup','pointercancel','mouseup','touchend','touchcancel','blur','contextmenu'])window.addEventListener(e,pararBloq,true);
+document.addEventListener('visibilitychange',pararBloq);
+function avisoBloqueo(){                         // toda la pantalla casi en gris; solo el aviso de desbloqueo lleva color
+  if(hold.g)hold.g.remove();
+  const g=hold.g=el('g',{'pointer-events':'none'});
+  el('circle',{cx:CX,cy:CY,r:240,fill:'#0a0b0d',opacity:.93},g);
+  el('text',{x:CX,y:CY-96,'text-anchor':'middle',fill:'#fff','font-size':30,'font-weight':800},g,'PANTALLA BLOQUEADA');
+  el('circle',{cx:CX,cy:CY+6,r:62,fill:'none',stroke:'#2a2d33','stroke-width':12},g);
+  hold.arco=el('path',{d:'',stroke:'#35c26b','stroke-width':12,fill:'none','stroke-linecap':'round'},g);
+  hold.cuenta=el('text',{x:CX,y:CY+26,'text-anchor':'middle',fill:'#35c26b','font-size':64,'font-weight':800},g,'5');
+  el('text',{x:CX,y:CY+112,'text-anchor':'middle',fill:'#f0b429','font-size':22,'font-weight':700},g,'Mantén pulsado 5 s');
+  el('text',{x:CX,y:CY+140,'text-anchor':'middle',fill:'#f0b429','font-size':22,'font-weight':700},g,'para desbloquear');
+}
+function capaBloqueo(){
+  // candado pequeño junto a la hora
+  const g=el('g',{'pointer-events':'none',opacity:.9});
+  el('rect',{x:CX-62,y:56,width:14,height:11,rx:2,fill:'#c5c9d0'},g);
+  el('path',{d:`M ${CX-59} 56 v-4 a4 4 0 0 1 8 0 v4`,stroke:'#c5c9d0','stroke-width':2,fill:'none'},g);
+  const capa=el('rect',{x:0,y:0,width:480,height:480,fill:'transparent'});
+  if(hold.t0) avisoBloqueo();                                     // si se redibuja con el dedo puesto, sigue el aviso
+  capa.addEventListener('pointerdown',ev=>{
+    ev.stopPropagation(); ev.preventDefault();
+    const dormida=Date.now()>S.despiertaHasta&&apagadoUI();
+    despertar(); if(dormida){dibujar();return;}                   // el primer toque solo despierta
+    pararBloq(); hold.t0=performance.now(); avisoBloqueo();
+    const paso=ahora=>{ if(!hold.t0)return; const f=Math.min(1,(ahora-hold.t0)/T_DESBLOQUEO);
+      if(hold.arco&&hold.arco.isConnected){
+        hold.arco.setAttribute('d',f<=0?'':f>=1?`M ${CX} ${CY-56} A 62 62 0 1 1 ${CX-.01} ${CY-56}`:arcoSVG(CX,CY+6,62,-90,-90+360*f));
+        hold.cuenta.textContent=String(Math.max(1,Math.ceil((1-f)*T_DESBLOQUEO/1000)));}
+      if(f>=1){pararBloq();S.bloq=false;dibujar();return;}
+      hold.raf=requestAnimationFrame(paso);};
+    hold.raf=requestAnimationFrame(paso);
+  });
+}
+function arcoSVG(cx,cy,r,a0,a1){const p=a=>[cx+r*Math.cos(a*Math.PI/180),cy+r*Math.sin(a*Math.PI/180)];const [x0,y0]=p(a0),[x1,y1]=p(a1);return `M ${x0} ${y0} A ${r} ${r} 0 ${a1-a0>180?1:0} 1 ${x1} ${y1}`;}
+
+function dibujarBase(){
+  svg.innerHTML=''; S.sinAro=false;
+  svg.style.filter = `brightness(${((TEMA==='neutro'?.6:1)*(.2+.8*S.brillo/100)).toFixed(3)})`;   // brillo elegido; en modo noche además más bajo
+  const est=estadoEf(), rh=+$('rh').value/10, tmp=+$('tmp').value/10, espera=+$('espera').value;
+  const [color,texto]=COLORES[est];
+  const sinNivel=$('sinnivel').checked, nivel=+$('nivel').value;
+  $('nivelv').textContent=sinNivel?'sin dato':nivel+' %';
+  const sinPlaca=est===7;
+  $('rhv').textContent=rh.toFixed(1); $('tmpv').textContent=tmp.toFixed(1); $('esperav').textContent=espera;
+
+  el('circle',{cx:CX,cy:CY,r:240,fill:'#0b0c0e'});
+  const reposo = (est===0 || !S.power) && Date.now()>S.despiertaHasta && S.pantalla==='principal';
+  if(reposo){return dibujarReposo();}
+  if(S.pantalla==='principal'&&enDesescarche(est,sinPlaca)&&Date.now()>S.verNormalHasta){return dibujarDesescarche();}
+  if(S.pantalla==='ajustes'){return dibujarAjustes();}
+  if(S.pantalla==='hora'){return dibujarHora();}
+  if(S.pantalla==='brillo'){return dibujarBrillo();}
+  if(S.pantalla==='prog'){return dibujarProg();}
+  if(S.pantalla==='progRes'){return dibujarProgRes();}
+  if(S.pantalla==='progEd'){return dibujarProgEd();}
+  reloj(S.estilo==='liquido'?70:84);
+  if(S.estilo!=='aro'){return dibujarEstilo({est,rh,tmp,espera,color,texto,sinNivel,nivel,sinPlaca});}
+
+  // aro de fondo y de objetivo
+  el('path',{d:arco(A0,A1,R),stroke:'#2a2d33','stroke-width':22,'stroke-linecap':'round',fill:'none'});
+  const apagado = est===0 || !S.power;
+  const objEf = S.modo ? 35 : S.objetivo;            // lo que aplica la placa de verdad
+  const colAro = apagado ? '#555a62' : (S.modo ? '#b48cff' : color);
+  el('path',{d:arco(A0,aTarget(objEf),R),stroke:colAro,'stroke-width':22,'stroke-linecap':'round',fill:'none'});
+  const [kx,ky]=punto(aTarget(objEf),R);
+  el('circle',{cx:kx,cy:ky,r:S.modo?14:19,fill:S.modo?'#2a2d33':'#fff',stroke:colAro,'stroke-width':5,style:'pointer-events:none'});
+  // marcas de 30 y 80
+  const [lx,ly]=punto(A0,R-38),[rx,ry]=punto(A1,R-38);
+  el('text',{x:lx,y:ly+5,'text-anchor':'middle',fill:'#6b7078','font-size':16},svg,'30');
+  el('text',{x:rx,y:ry+5,'text-anchor':'middle',fill:'#6b7078','font-size':16},svg,'80');
+
+  // estado arriba
+  el('text',{x:CX,y:120,'text-anchor':'middle',fill:color,'font-size':22,'font-weight':600},svg,
+     est===2?`${texto} · ${espera} s`:texto);
+
+  // nivel del depósito: barra bajo el estado (azul, ámbar cerca del 90 %, rojo al llenarse)
+  if(!sinNivel && !sinPlaca){
+    const bx=CX-60, by=134, bw=120, bh=10;
+    const colN = nivel>=90 ? '#ff4d4d' : nivel>=70 ? '#f0b429' : PAL().agua;
+    el('rect',{x:bx,y:by,width:bw,height:bh,rx:5,fill:'#2a2d33'});
+    if(nivel>0) el('rect',{x:bx,y:by,width:Math.max(bh,bw*nivel/100),height:bh,rx:5,fill:colN});
+    el('text',{x:CX,y:by+27,'text-anchor':'middle',fill:nivel>=70?colN:'#9aa0aa','font-size':15},svg,
+       nivel>=90 ? 'Depósito casi lleno' : `Depósito ${nivel} %`);
+  }
+
+  // humedad actual grande (en desescarche: copo 3D y la humedad en una línea pequeña)
+  if(enDesescarche(est,sinPlaca)){
+    iconoDesescarche(CX,218,42);
+    el('text',{x:CX,y:302,'text-anchor':'middle',fill:'#e8eaee','font-size':28,'font-weight':600},svg,`${Math.round(rh)} %  ·  ${tmp.toFixed(1)} °C`);
+  } else if(sinPlaca){
+    el('text',{x:CX,y:262,'text-anchor':'middle',fill:'#6b7078','font-size':96,'font-weight':700},svg,'--');
+  } else {
+    el('text',{x:CX-10,y:262,'text-anchor':'middle',fill:'#fff','font-size':112,'font-weight':700},svg,Math.round(rh));
+    el('text',{x:CX+86,y:230,'text-anchor':'start',fill:'#9aa0aa','font-size':40},svg,'%');
+  }
+  if(!enDesescarche(est,sinPlaca)) el('text',{x:CX,y:302,'text-anchor':'middle',fill:'#9aa0aa','font-size':26},svg,
+     sinPlaca?'':`${tmp.toFixed(1)} °C`);
+  el('text',{x:CX,y:332,'text-anchor':'middle',fill:S.modo?'#b48cff':'#c5c9d0','font-size':20},svg,
+     S.modo?'Secado de ropa · 35 %':`Objetivo ${S.objetivo} %`);
+  selectorModo();
+
+  // botones inferiores: encendido, ventilador, ajustes (dentro del círculo)
+  boton(CX-92,412,'encendido',S.power,()=>{S.power=!S.power;enviarSet();dibujar();});
+  boton(CX,430,'ventilador',S.modo?true:S.fan===1,()=>{if(S.modo)return;S.fan=S.fan?0:1;enviarSet();dibujar();});   // en modo Ropa va fijo en alta
+  boton(CX+92,412,'ajustes',false,()=>{S.pantalla='ajustes';dibujar();});
+
+}
+
+function selectorModo(yy){
+  // interruptor de dos posiciones: Auto | Ropa (cabe entre el texto y los botones)
+  const x=CX-72, y=yy||342, w=144, h=30;
+  el('rect',{x:x,y:y,width:w,height:h,rx:15,fill:'#2a2d33'});
+  el('rect',{x:S.modo?x+w/2:x,y:y,width:w/2,height:h,rx:15,fill:S.modo?'#b48cff':PAL().auto});
+  el('text',{x:x+w/4,y:y+20,'text-anchor':'middle',fill:'#fff','font-size':15,'font-weight':600},svg,'Auto');
+  el('text',{x:x+3*w/4,y:y+20,'text-anchor':'middle',fill:'#fff','font-size':15,'font-weight':600},svg,'Ropa');
+  const hit=el('rect',{x:x,y:y,width:w,height:h,fill:'transparent',class:'btn',style:'cursor:pointer'});
+  hit.addEventListener('click',ev=>{
+    const rc=svg.getBoundingClientRect();
+    const px=(ev.clientX-rc.left)/rc.width*480;
+    S.modo = px>CX ? 1 : 0;
+    despertar(); enviarSet(); dibujar();
+  });
+}
+
+// ---------- estilos alternativos ----------
+const ESTILOS={aro:'Aro',liquido:'Vaso de agua'};
+// ---------- copo de desescarche en 3D (gira sobre su eje vertical, con grosor y brillo) ----------
+function trazoCopo(g,r,col,w){
+  for(let k=0;k<6;k++){
+    const a=k*60-90, rad=a*Math.PI/180, ux=Math.cos(rad), uy=Math.sin(rad);
+    const seg=(x0,y0,x1,y1)=>el('line',{x1:x0,y1:y0,x2:x1,y2:y1,stroke:col,'stroke-width':w,'stroke-linecap':'round'},g);
+    seg(0,0,ux*r,uy*r);
+    for(const [f,l] of [[.5,.34],[.78,.2]]){
+      const bx=ux*r*f, by=uy*r*f;
+      for(const d of [-60,60]){const rb=(a+d)*Math.PI/180; seg(bx,by,bx+Math.cos(rb)*r*l,by+Math.sin(rb)*r*l);}
+    }
+  }
+  el('circle',{cx:0,cy:0,r:w*1.1,fill:col},g);
+}
+function copoDesescarche(cx,cy,r){
+  const hex=trazoCopo;
+  const halo=el('circle',{cx:cx,cy:cy,r:r*1.06,fill:'none',stroke:'#ff8a3d','stroke-width':2,opacity:.35,'stroke-dasharray':'3 7'});
+  const atras=el('g',{}), frente=el('g',{});
+  hex(atras,r,'#5f8fae',r*.11); hex(frente,r,'#eaf7ff',r*.09);
+  const tk=(window.__copo=(window.__copo||0)+1), t0=performance.now();
+  (function paso(ahora){
+    if(tk!==window.__copo||!frente.isConnected)return;
+    const th=((ahora-t0)/4200)*2*Math.PI, c=Math.cos(th), sn=Math.sin(th);
+    const inc=`skewY(${(8*sn).toFixed(1)}) scale(${(Math.abs(c)<.04?.04*Math.sign(c||1):c).toFixed(3)} 1)`;
+    atras.setAttribute('transform',`translate(${(cx-r*.09*Math.abs(sn)-3).toFixed(1)} ${cy+3}) ${inc}`);
+    frente.setAttribute('transform',`translate(${cx} ${cy}) ${inc}`);
+    halo.setAttribute('transform',`rotate(${(ahora/60)%360} ${cx} ${cy})`);
+    requestAnimationFrame(paso);
+  })(t0);
+}
+const ICONOS={cubito:'Cubito de hielo derritiéndose',termometro:'Termómetro con copo',gota:'Gota de hielo con copo',copo:'Copo de nieve'};
+function gotasCayendo(g,cx,y0,y1,r,t,n){      // gotas que caen y se reciclan
+  for(let i=0;i<n;i++){
+    const f=((t/1500)+i/n)%1, y=y0+(y1-y0)*f*f, o=f<.1?f*10:(f>.85?(1-f)/.15:1);
+    const x=cx+(i-(n-1)/2)*r*.42;
+    el('path',{d:`M ${x} ${y-r*.09} Q ${x+r*.06} ${y} ${x} ${y+r*.06} Q ${x-r*.06} ${y} ${x} ${y-r*.09} Z`,fill:'#7cc4f2',opacity:o.toFixed(2)},g);
+  }
+}
+function cuboHielo(cx,cy,r){
+  const g=el('g',{}); const tk=(window.__copo=(window.__copo||0)+1), t0=performance.now();
+  const V=[[-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1],[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]];
+  const CARAS=[[0,1,2,3,[0,0,-1]],[5,4,7,6,[0,0,1]],[4,0,3,7,[-1,0,0]],[1,5,6,2,[1,0,0]],[4,5,1,0,[0,-1,0]],[3,2,6,7,[0,1,0]]];
+  const L=[-.4,-.75,.55], ln=Math.hypot(...L), pit=24*Math.PI/180;
+  (function paso(ahora){
+    if(tk!==window.__copo||!g.isConnected)return;
+    const t=ahora-t0, th=t/3600*Math.PI*2, c=Math.cos(th), sn=Math.sin(th);
+    const alto=.82+.18*(.5+.5*Math.cos(t/2400));          // se va derritiendo y recuperando
+    const s=r*.5, base=cy+r*.46;                          // la base del cubo apoya en el charco
+    const rot=([x,y,z])=>{x*=1;y*=alto;const x1=x*c+z*sn, z1=-x*sn+z*c, y2=y*Math.cos(pit)-z1*Math.sin(pit), z2=y*Math.sin(pit)+z1*Math.cos(pit);return [x1,y2,z2];};
+    g.innerHTML='';
+    // charco que crece y se encoge
+    const ch=1+.12*Math.sin(t/900);
+    el('ellipse',{cx:cx,cy:base+r*.12,rx:r*.78*ch,ry:r*.16*ch,fill:'#5aa9e0',opacity:.55},g);
+    el('ellipse',{cx:cx,cy:base+r*.1,rx:r*.5*ch,ry:r*.09*ch,fill:'#bfe6ff',opacity:.35},g);
+    const pr=V.map(v=>rot(v)).map(([x,y,z])=>[cx+x*s,base-s*alto*.95+y*s,z]);
+    const vis=[];
+    for(const f of CARAS){
+      const n=rot(f[4]); if(n[2]<=0)continue;                // cara que mira al espectador
+      const sh=Math.max(0,(n[0]*L[0]+n[1]*L[1]+n[2]*L[2])/ln), br=.5+.5*sh;
+      const col=`rgb(${Math.round(150+105*br)},${Math.round(200+55*br)},255)`;
+      const pts=f.slice(0,4).map(i=>pr[i][0].toFixed(1)+','+pr[i][1].toFixed(1)).join(' ');
+      vis.push([f.slice(0,4).reduce((a,i)=>a+pr[i][2],0),pts,col]);
+    }
+    vis.sort((a,b)=>a[0]-b[0]);
+    for(const [,pts,col] of vis) el('polygon',{points:pts,fill:col,opacity:.93,stroke:'#f4fbff','stroke-width':1.5,'stroke-linejoin':'round'},g);
+    gotasCayendo(g,cx,base+s*.15,base+r*.13,r,t,3);
+    requestAnimationFrame(paso);
+  })(t0);
+}
+function termometroCopo(cx,cy,r){
+  const g=el('g',{}); const tk=(window.__copo=(window.__copo||0)+1), t0=performance.now();
+  const tw=r*.34, top=cy-r*.9, bb=cy+r*.52, br=r*.34;
+  el('rect',{x:cx-tw/2,y:top,width:tw,height:bb-top,rx:tw/2,fill:'#14202b',stroke:'#dcecf7','stroke-width':r*.07},g);
+  el('circle',{cx:cx,cy:bb,r:br,fill:'#14202b',stroke:'#dcecf7','stroke-width':r*.07},g);
+  for(let i=0;i<6;i++)el('line',{x1:cx+tw/2+r*.1,x2:cx+tw/2+r*(i%2?.2:.3),y1:top+r*.2+i*r*.2,y2:top+r*.2+i*r*.2,stroke:'#9fb3c4','stroke-width':2},g);
+  const col=el('rect',{x:cx-tw*.22,width:tw*.44,fill:'#ff7a3d',rx:tw*.22},g);
+  const bulbo=el('circle',{cx:cx,cy:bb,r:br*.68,fill:'#ff7a3d'},g);
+  const f=el('g',{transform:`translate(${cx-r*.78} ${cy-r*.35})`},g); trazoCopo(f,r*.36,'#eaf7ff',r*.06);
+  (function paso(ahora){
+    if(tk!==window.__copo||!col.isConnected)return;
+    const t=(ahora-t0)/5200%1, nivel=.15+.75*(t<.8?t/.8:1-(t-.8)/.2*0);   // sube despacio hasta el 90 % y se reinicia
+    const yTop=bb-(bb-top-r*.15)*nivel;
+    col.setAttribute('y',yTop); col.setAttribute('height',bb-yTop);
+    f.setAttribute('transform',`translate(${cx-r*.78} ${cy-r*.35}) rotate(${(ahora/50)%360})`);
+    requestAnimationFrame(paso);
+  })(t0);
+}
+function gotaCopo(cx,cy,r){
+  const g=el('g',{}); const tk=(window.__copo=(window.__copo||0)+1), t0=performance.now();
+  const id='gg'+tk, defs=el('defs',{},g), gr=el('linearGradient',{id:id,x1:0,y1:0,x2:0,y2:1},defs);
+  el('stop',{offset:0,'stop-color':'#f2faff'},gr); el('stop',{offset:1,'stop-color':'#4aa8e8'},gr);
+  const w=r*.72, forma=`M ${cx} ${cy-r*.98} C ${cx+r*.22} ${cy-r*.55}, ${cx+w} ${cy-r*.08}, ${cx+w} ${cy+r*.28} A ${w} ${w} 0 1 1 ${cx-w} ${cy+r*.28} C ${cx-w} ${cy-r*.08}, ${cx-r*.22} ${cy-r*.55}, ${cx} ${cy-r*.98} Z`;
+  const r1=el('ellipse',{cx:cx,cy:cy+r*1.02,rx:10,ry:3,fill:'none',stroke:'#7cc4f2','stroke-width':2},g);
+  const r2=el('ellipse',{cx:cx,cy:cy+r*1.02,rx:10,ry:3,fill:'none',stroke:'#7cc4f2','stroke-width':2},g);
+  const gota=el('g',{},g);
+  el('path',{d:forma,fill:`url(#${id})`,stroke:'#e8f6ff','stroke-width':2.5,'stroke-linejoin':'round'},gota);
+  el('path',{d:`M ${cx-w*.55} ${cy+r*.05} Q ${cx-w*.7} ${cy+r*.35} ${cx-w*.38} ${cy+r*.6}`,stroke:'#fff',fill:'none','stroke-width':r*.07,'stroke-linecap':'round',opacity:.7},gota);
+  const fl=el('g',{transform:`translate(${cx} ${cy+r*.2})`},gota); trazoCopo(fl,r*.4,'#2a78b8',r*.06);
+  (function paso(ahora){
+    if(tk!==window.__copo||!gota.isConnected)return;
+    const t=ahora-t0, resp=1+.035*Math.sin(t/700);
+    gota.setAttribute('transform',`translate(${cx} ${cy}) scale(${resp.toFixed(3)}) translate(${-cx} ${-cy})`);
+    fl.setAttribute('transform',`translate(${cx} ${cy+r*.2}) rotate(${(t/60)%360})`);
+    for(const [e,off] of [[r1,0],[r2,.5]]){const f=((t/1800)+off)%1; e.setAttribute('rx',(8+r*.8*f).toFixed(1)); e.setAttribute('ry',(2.5+r*.16*f).toFixed(1)); e.setAttribute('opacity',(1-f).toFixed(2));}
+    requestAnimationFrame(paso);
+  })(t0);
+}
+function iconoDesescarche(cx,cy,r){
+  cuboHielo(cx,cy,r);
+}
+const enDesescarche=(est,sinPlaca)=>est===4&&S.power&&!sinPlaca;
+
+// Durante el desescarche la pantalla muestra SOLO el copo y la palabra; un toque deja ver la normal 15 s.
+function dibujarDesescarche(){
+  S.sinAro=true;
+  iconoDesescarche(CX,206,92);
+  el('text',{x:CX,y:360,'text-anchor':'middle',fill:'#ff8a3d','font-size':38,'font-weight':700,'letter-spacing':1},svg,'Desescarche');
+  const capa=el('circle',{cx:CX,cy:CY,r:240,fill:'transparent',style:'cursor:pointer'});
+  capa.addEventListener('click',()=>{
+    S.verNormalHasta=Date.now()+15000; clearTimeout(window.__tvn);
+    window.__tvn=setTimeout(dibujar,15050); dibujar();});
+}
+
+function barraInferior(){
+  boton(CX-92,412,'encendido',S.power,()=>{S.power=!S.power;enviarSet();dibujar();});
+  boton(CX,430,'ventilador',S.modo?true:S.fan===1,()=>{if(S.modo)return;S.fan=S.fan?0:1;enviarSet();dibujar();});
+  boton(CX+92,412,'ajustes',false,()=>{S.pantalla='ajustes';dibujar();});
+}
+function masMenos(y){
+  const b=(x,t,d)=>{const g=el('g',{class:'btn'});
+    el('circle',{cx:x,cy:y,r:22,fill:S.modo?'#2a2d33':'#3a3f47',class:'fondo'},g);
+    el('text',{x:x,y:y+10,'text-anchor':'middle',fill:'#fff','font-size':32,'font-weight':600},g,t);
+    g.addEventListener('click',()=>{despertar();if(S.modo)return;S.objetivo=Math.max(30,Math.min(80,S.objetivo+d));dibujar();enviarSet();});};
+  b(CX-102,'−',-1); b(CX+102,'+',1);
+  el('text',{x:CX,y:y+8,'text-anchor':'middle',fill:S.modo?'#b48cff':'#e8eaee','font-size':22,'font-weight':600,'paint-order':'stroke',stroke:'#0b0c0e','stroke-width':5,'stroke-linejoin':'round'},svg,
+     S.modo?'Ropa · 35 %':`Objetivo ${S.objetivo} %`);
+}
+// historia sintética de 6 h (72 puntos, uno cada 5 min). En el firmware real la guarda la pantalla con los STATE.
+function historia(rh,obj){
+  const n=72,v=[];
+  for(let i=0;i<n;i++){const t=i/(n-1);v.push(obj+9*(1-t)+3.2*Math.sin(i*.55)+1.6*Math.sin(i*1.7));}
+  const off=rh-v[n-1]; return v.map((x,i)=>Math.max(28,Math.min(92,x+off*Math.pow(i/(n-1),2))));
+}
+function dibujarEstilo(c){
+  const {est,rh,tmp,espera,color,texto,sinNivel,nivel,sinPlaca}=c;
+  const apagado=est===0||!S.power, objEf=S.modo?35:S.objetivo;
+  const colE=apagado?'#6b7078':(S.modo?'#b48cff':color);
+  const txtEstado=est===2?`${texto} · ${espera} s`:texto;
+  const tNivel=(!sinNivel&&!sinPlaca)?`Depósito ${nivel} %`:'';
+  const colN=nivel>=90?'#ff4d4d':nivel>=70?'#f0b429':PAL().agua;
+
+  const contorno={'paint-order':'stroke',stroke:'#0b0c0e','stroke-width':6,'stroke-linejoin':'round'};
+  if(S.estilo==='liquido'){
+    // La pantalla es un vaso: el agua sube con el NIVEL DEL DEPÓSITO (neutra; ámbar al 80 %, roja al 95 %).
+    // La humedad de la habitación es el número grande; el objetivo se cambia con − y +.
+    const hayN=!sinNivel&&!sinPlaca;
+    const colA=nivel>=90?'#ff4d4d':nivel>=70?'#f0b429':PAL().agua;
+    const defs=el('defs',{}); const cp=el('clipPath',{id:'cvaso'},defs); el('circle',{cx:CX,cy:CY,r:236},cp);
+    const g=el('g',{'clip-path':'url(#cvaso)'});
+    const yN=v=>480*(1-v/100);
+    const w1=el('path',{fill:colA,opacity:.4},g), w2=el('path',{fill:colA,opacity:.68},g);
+    const y0=hayN?yN(nivel):500, amp=hayN?1:0;
+    const tk=(window.__ola=(window.__ola||0)+1);
+    (function paso(t){
+      if(tk!==window.__ola||!w1.isConnected)return;
+      const f=(ph,a,k)=>{let d=`M 0 500 L 0 ${y0}`;for(let x=0;x<=480;x+=10)d+=` L ${x} ${(y0+a*amp*Math.sin(x*k+ph)).toFixed(1)}`;return d+' L 480 500 Z';};
+      w1.setAttribute('d',f(t/700,8,.021)); w2.setAttribute('d',f(1-t/520,6,.032));
+      requestAnimationFrame(paso);
+    })(0);
+    el('text',{x:CX,y:112,'text-anchor':'middle',fill:color,'font-size':22,'font-weight':700,...contorno},svg,txtEstado);
+    el('text',{x:CX,y:138,'text-anchor':'middle',fill:'#9aa0aa','font-size':17,...contorno},svg,sinPlaca?'':`${tmp.toFixed(1)} °C`);
+    if(enDesescarche(est,sinPlaca)){
+      iconoDesescarche(CX,200,44);
+      el('text',{x:CX,y:284,'text-anchor':'middle',fill:'#fff','font-size':30,'font-weight':700,...contorno},svg,`${Math.round(rh)} %  HUMEDAD`);
+    } else if(sinPlaca) el('text',{x:CX,y:262,'text-anchor':'middle',fill:'#9aa0aa','font-size':110,'font-weight':700,...contorno},svg,'--');
+    else {
+      el('text',{x:CX-12,y:250,'text-anchor':'middle',fill:'#fff','font-size':128,'font-weight':800,...contorno},svg,Math.round(rh));
+      el('text',{x:CX+92,y:188,'text-anchor':'start',fill:'#fff','font-size':38,'font-weight':700,...contorno},svg,'%');
+      el('text',{x:CX,y:282,'text-anchor':'middle',fill:'#9aa0aa','font-size':16,'letter-spacing':3,...contorno},svg,'HUMEDAD');
+    }
+    const colT=hayN?(nivel>=70?colA:'#e8eaee'):'#9aa0aa';
+    // aro del objetivo, igual que en el estilo Aro: se arrastra para cambiar la humedad objetivo
+    el('path',{d:arco(A0,A1,R),stroke:'#2a2d33','stroke-width':22,'stroke-linecap':'round',fill:'none'});
+    // en el vaso el aro lleva un color fijo (nunca amarillo ni naranja); solo el rojo de las alarmas lo cambia
+    const colAro=apagado?'#555a62':(S.modo?'#b48cff':(est>=5&&est<=6?'#ff4d4d':PAL().cool));
+    el('path',{d:arco(A0,aTarget(objEf),R),stroke:colAro,'stroke-width':22,'stroke-linecap':'round',fill:'none'});
+    const [kx,ky]=punto(aTarget(objEf),R);
+    el('circle',{cx:kx,cy:ky,r:S.modo?14:19,fill:S.modo?'#2a2d33':'#fff',stroke:colAro,'stroke-width':5,style:'pointer-events:none'});
+    const [l30x,l30y]=punto(A0,R-38),[l80x,l80y]=punto(A1,R-38);
+    el('text',{x:l30x,y:l30y+5,'text-anchor':'middle',fill:'#9aa0aa','font-size':16,...contorno,'stroke-width':4},svg,'30');
+    el('text',{x:l80x,y:l80y+5,'text-anchor':'middle',fill:'#9aa0aa','font-size':16,...contorno,'stroke-width':4},svg,'80');
+    // una sola línea: Objetivo a la izquierda y Depósito a la derecha
+    el('text',{x:CX-8,y:316,'text-anchor':'end',fill:S.modo?'#b48cff':'#fff','font-size':19,'font-weight':700,...contorno},svg,S.modo?'Ropa · 35 %':`Objetivo ${S.objetivo} %`);
+    el('text',{x:CX,y:316,'text-anchor':'middle',fill:'#9aa0aa','font-size':19,'font-weight':700,...contorno},svg,'·');
+    el('text',{x:CX+8,y:316,'text-anchor':'start',fill:colT,'font-size':19,'font-weight':700,...contorno},svg,hayN?`Depósito ${nivel} %`:'Sin sensor');
+    selectorModo(346); barraInferior(); return;
+  }
+}
+
+function dibujarReposo(){
+  // Fondo negro (en la pantalla real, con la retroiluminación baja). Toca para despertar.
+  if(S.logo){
+    el('circle',{cx:CX,cy:CY,r:240,fill:'#0b1016'});   // mismo fondo que el PNG del logo
+    const lx=CX-180, ly=CY-45, lw=360, lh=90;
+    let piezas=null;
+    if(S.logoPropio){
+      el('image',{href:S.logo,x:lx,y:ly,width:lw,height:lh,preserveAspectRatio:'xMidYMid meet'});
+    } else {
+      // Logo original 325x81 separado en el chip y 12 letras (recortes medidos sobre el PNG).
+      const K=360/325, defsL=el('defs',{});
+      const RUNS=[[17,70],[93,102],[105,119],[123,136],[138,154],[156,171],[174,189],[192,207],[210,225],[228,233],[236,251],[254,269],[273,294]];
+      piezas=RUNS.map((r,i)=>{
+        const x0=i===0?0:(RUNS[i-1][1]+r[0])/2, x1=i===RUNS.length-1?325:(r[1]+RUNS[i+1][0])/2;
+        const cp=el('clipPath',{id:'cp'+i},defsL);
+        el('rect',{x:lx+x0*K,y:ly-10,width:(x1-x0)*K,height:lh+20},cp);
+        const ext=el('g',{'pointer-events':'none',opacity:0});
+        const int=el('g',{'clip-path':'url(#cp'+i+')'},ext);
+        el('image',{href:S.logo,x:lx,y:ly+.14,width:325*K,height:81*K},int);
+        return {ext, cx:lx+(r[0]+r[1])/2*K};
+      });
+    }
+    // Destello copiado de rusanche.com (.onda): barrido diagonal de luz cian, de izquierda a derecha.
+    // Ciclo de 10 s: barre durante 5,5 s con aceleración suave y descansa el resto.
+    // Movido con requestAnimationFrame (no depende de SMIL ni de mix-blend-mode, que fallan en algunos móviles).
+    const defs=el('defs',{});
+    const gr=el('linearGradient',{id:'gbanda',x1:0,y1:0,x2:1,y2:0},defs);
+    [[0,0],[.32,.08],[.5,.26],[.68,.08],[1,0]].forEach(([o,a])=>el('stop',{offset:o,'stop-color':'#3fd5e8','stop-opacity':a},gr));
+    const mov=el('g',{'pointer-events':'none'});
+    el('rect',{x:0,y:-40,width:200,height:560,fill:'url(#gbanda)',transform:'skewX(-15)'},mov);
+    const token=(window.__barrido=(window.__barrido||0)+1);
+    const t0=performance.now();
+    const suave=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;   // aceleración suave
+    (function paso(ahora){
+      if(token!==window.__barrido||!mov.isConnected)return;   // otra pantalla ya lo sustituyó
+      const f=((ahora-t0)%10000)/10000;
+      const x=f<.55?-300+780*suave(f/.55):480;
+      mov.setAttribute('transform','translate('+x.toFixed(1)+' 0)');
+      if(piezas){
+        const t=((ahora-t0)%12000)/1000;                       // ciclo de 12 s
+        const salida=t>9.6?Math.max(0,1-(t-9.6)/0.8):1;        // se desvanece al final
+        const rebote=u=>{const n=7.5625,d=2.75; if(u<1/d)return n*u*u; if(u<2/d)return n*(u-=1.5/d)*u+.75; if(u<2.5/d)return n*(u-=2.25/d)*u+.9375; return n*(u-=2.625/d)*u+.984375;};
+        piezas.forEach((pz,i)=>{
+          if(i===0){                                            // chip: gira como una moneda y frena
+            const u=Math.min(1,t/2.0), ang=(1-Math.pow(1-u,3))*720*Math.PI/180;
+            pz.ext.setAttribute('transform','translate('+pz.cx+' 0) scale('+Math.cos(ang).toFixed(3)+' 1) translate('+(-pz.cx)+' 0)');
+            pz.ext.setAttribute('opacity',(Math.min(1,t*5)*salida).toFixed(2));
+          } else {                                              // letras: caen de una en una
+            const u=(t-(0.5+(i-1)*0.16))/0.75;
+            if(u<=0){pz.ext.setAttribute('opacity',0);return;}
+            const v=Math.min(1,u), dy=-230*(1-rebote(v));
+            pz.ext.setAttribute('transform','translate(0 '+dy.toFixed(1)+')');
+            pz.ext.setAttribute('opacity',(Math.min(1,u*5)*salida).toFixed(2));
+          }
+        });
+      }
+      requestAnimationFrame(paso);
+    })(t0);
+  } else {
+    // marcador de posición hasta tener el logo real
+    el('text',{x:CX,y:CY+14,'text-anchor':'middle',fill:'#e8eaee','font-size':58,'font-weight':300,'letter-spacing':2},svg,'rusanche');
+  }
+  el('text',{x:CX,y:CY+118,'text-anchor':'middle',fill:'#6d7683','font-size':58,'font-weight':300,'letter-spacing':2,class:'reloj'},svg,hhmm());
+  el('text',{x:CX,y:CY+148,'text-anchor':'middle',fill:'#4a525e','font-size':17,class:'fecha'},svg,fechaTxt());
+  progAviso(CY+174,'#5c8f99');
+  el('text',{x:CX,y:CY+198,'text-anchor':'middle',fill:'#2f3947','font-size':15},svg,'toca para despertar');
+  const capa=el('circle',{cx:CX,cy:CY,r:240,fill:'transparent',style:'cursor:pointer'});
+  capa.addEventListener('click',()=>{despertar();dibujar();});
+}
+
+function boton(x,y,tipo,activo,fn){
+  const g=el('g',{class:'btn'});
+  const col = tipo==='encendido' ? (activo?PAL().on:'#555a62') : tipo==='ventilador' ? (activo?PAL().fan:'#555a62') : '#3a3f47';
+  const ic = col==='#e8eaee' ? '#14171b' : '#fff';      // icono oscuro sobre fondo claro
+  el('circle',{cx:x,cy:y,r:34,fill:col,class:'fondo'},g);
+  if(tipo==='encendido'){
+    el('path',{d:`M ${x} ${y-14} L ${x} ${y}`,stroke:ic,'stroke-width':4,'stroke-linecap':'round'},g);
+    el('path',{d:`M ${x-10} ${y-9} A 14 14 0 1 0 ${x+10} ${y-9}`,stroke:ic,'stroke-width':4,fill:'none','stroke-linecap':'round'},g);
+  } else if(tipo==='ventilador'){
+    for(let i=0;i<3;i++){const a=i*120;el('ellipse',{cx:x,cy:y-10,rx:6,ry:11,fill:ic,transform:`rotate(${a} ${x} ${y})`},g);}
+    el('circle',{cx:x,cy:y,r:4,fill:col},g);
+    el('text',{x:x,y:y+27,'text-anchor':'middle',fill:ic,'font-size':12,'font-weight':700},g,activo?'ALTA':'BAJA');
+  } else {
+    el('circle',{cx:x,cy:y,r:10,fill:'none',stroke:'#fff','stroke-width':4},g);
+    for(let i=0;i<8;i++){el('rect',{x:x-2.5,y:y-18,width:5,height:7,fill:'#fff',transform:`rotate(${i*45} ${x} ${y})`},g);}
+  }
+  g.addEventListener('click',()=>{despertar();fn();});
+}
+
+let horaTmp=null;                                 // hora que se está tecleando (minutos del día)
+let repT1=null,repT2=null,repAbajo=false;
+function pararRep(){clearTimeout(repT1);clearInterval(repT2);repT1=repT2=null;repAbajo=false;}
+// El botón se destruye al redibujar, así que «soltar» se detecta en toda la ventana, no en el botón.
+for(const e of ['pointerup','pointercancel','mouseup','touchend','touchcancel','blur','contextmenu'])window.addEventListener(e,pararRep,true);
+document.addEventListener('visibilitychange',pararRep);
+function repetir(g,fn){                           // un toque suma una vez; manteniendo pulsado repite hasta soltar
+  g.addEventListener('pointerdown',ev=>{
+    ev.stopPropagation(); pararRep(); repAbajo=true; fn();
+    repT1=setTimeout(()=>{ if(!repAbajo)return; let n=0;
+      repT2=setInterval(()=>{ if(!repAbajo||++n>400){pararRep();return;} fn(); },110); },450);
+  });
+}
+function dibujarHora(){
+  if(S.zb){                                        // hora dada por Zigbee: solo informa
+    el('text',{x:CX,y:100,'text-anchor':'middle',fill:'#fff','font-size':26,'font-weight':600},svg,'Hora por Zigbee');
+    el('text',{x:CX,y:206,'text-anchor':'middle',fill:'#fff','font-size':84,'font-weight':700,class:'reloj'},svg,hhmm());
+    el('text',{x:CX,y:244,'text-anchor':'middle',fill:'#9aa0aa','font-size':20,class:'fecha'},svg,fechaTxt());
+    el('text',{x:CX,y:292,'text-anchor':'middle',fill:'#35c26b','font-size':18},svg,'Sincronizada con el coordinador ✓');
+    el('text',{x:CX,y:318,'text-anchor':'middle',fill:'#9aa0aa','font-size':15},svg,'España · se actualiza sola');
+  } else {                                         // a mano
+    if(horaTmp===null){const w=minutosSemana();horaTmp=w===null?0:w;}   // minutos desde el lunes 00:00
+    el('text',{x:CX,y:76,'text-anchor':'middle',fill:'#fff','font-size':22,'font-weight':600},svg,'Ajustar hora');
+    const dia=Math.floor(horaTmp/1440), mh=horaTmp%1440;
+    const flD=(x,paso,txt)=>{const g=el('g',{class:'btn',style:'cursor:pointer'});
+      el('circle',{cx:x,cy:116,r:20,fill:'#3a3f47',class:'fondo'},g);
+      el('text',{x:x,y:124,'text-anchor':'middle',fill:'#fff','font-size':22,'font-weight':700},g,txt);
+      g.addEventListener('click',()=>{horaTmp=(horaTmp+paso*1440+10080)%10080;despertar();dibujar();});};
+    flD(CX-110,-1,'‹'); flD(CX+110,1,'›');
+    el('text',{x:CX,y:124,'text-anchor':'middle',fill:'#fff','font-size':24,'font-weight':600},svg,DIAS[dia][0].toUpperCase()+DIAS[dia].slice(1));
+    const hh=String(Math.floor(mh/60)).padStart(2,'0'), mm=String(mh%60).padStart(2,'0');
+    const flecha=(x,y,arriba,paso)=>{const g=el('g',{class:'btn',style:'cursor:pointer'});
+      el('circle',{cx:x,cy:y,r:30,fill:'#3a3f47',class:'fondo'},g);
+      el('path',{d:arriba?`M ${x-12} ${y+6} L ${x} ${y-8} L ${x+12} ${y+6}`:`M ${x-12} ${y-6} L ${x} ${y+8} L ${x+12} ${y-6}`,stroke:'#fff','stroke-width':5,fill:'none','stroke-linecap':'round','stroke-linejoin':'round'},g);
+      repetir(g,()=>{const d0=Math.floor(horaTmp/1440),m0=(horaTmp%1440+paso+1440)%1440;horaTmp=d0*1440+m0;despertar();dibujar();});};
+    flecha(CX-72,196,true,60);  flecha(CX+72,196,true,1);
+    el('text',{x:CX-72,y:290,'text-anchor':'middle',fill:'#fff','font-size':72,'font-weight':700},svg,hh);
+    el('text',{x:CX,y:284,'text-anchor':'middle',fill:'#9aa0aa','font-size':60,'font-weight':700},svg,':');
+    el('text',{x:CX+72,y:290,'text-anchor':'middle',fill:'#fff','font-size':72,'font-weight':700},svg,mm);
+    flecha(CX-72,350,false,-60); flecha(CX+72,350,false,-1);
+  }
+  const b=el('g',{class:'btn'});
+  el('circle',{cx:CX,cy:S.zb?412:424,r:26,fill:'#3a3f47',class:'fondo'},b);
+  const yy=S.zb?412:424;
+  el('path',{d:S.zb?`M ${CX+8} ${yy-13} L ${CX-8} ${yy} L ${CX+8} ${yy+13}`:`M ${CX-11} ${yy} L ${CX-3} ${yy+8} L ${CX+12} ${yy-8}`,stroke:'#fff','stroke-width':5,fill:'none','stroke-linecap':'round','stroke-linejoin':'round'},b);
+  b.addEventListener('click',()=>{
+    if(!S.zb&&horaTmp!==null){S.manual={base:horaTmp,t0:Date.now()};progReevaluar();}   // guarda la hora tecleada
+    horaTmp=null; S.pantalla='ajustes'; dibujar();});
+}
+
+function botonCirc(x,y,r,txtOPath,fn,fill){
+  const g=el('g',{class:'btn',style:'cursor:pointer'});
+  el('circle',{cx:x,cy:y,r:r,fill:fill||'#3a3f47',class:'fondo'},g);
+  if(txtOPath.startsWith('M'))el('path',{d:txtOPath,stroke:'#fff','stroke-width':5,fill:'none','stroke-linecap':'round','stroke-linejoin':'round'},g);
+  else el('text',{x:x,y:y+(r>22?11:8),'text-anchor':'middle',fill:'#fff','font-size':r>22?32:26,'font-weight':600},g,txtOPath);
+  g.addEventListener('click',fn); return g;
+}
+const PATH_ATRAS=(x,y)=>`M ${x+8} ${y-13} L ${x-8} ${y} L ${x+8} ${y+13}`;
+const PATH_OK=(x,y)=>`M ${x-11} ${y} L ${x-3} ${y+8} L ${x+12} ${y-8}`;
+let progResT=null;
+function abrirProgRes(){S.pantalla='progRes';dibujar();clearTimeout(progResT);progResT=setTimeout(()=>{if(S.pantalla==='progRes'){S.pantalla='principal';dibujar();}},15000);}
+function dibujarProgRes(){                      // resumen a pantalla completa; se cierra tocando o a los 15 s
+  const c=PAL(), w=minutosSemana(), act=S.progs.map((q,i)=>({q,i})).filter(o=>o.q.on);
+  el('text',{x:CX,y:78,'text-anchor':'middle',fill:'#fff','font-size':24,'font-weight':600},svg,'Programación');
+  let estado,col=c.cool;
+  if(w===null){estado='Sin hora: no actúa';col='#f0b429';}
+  else{const cur=progEn(w); estado=cur>=0?`Ahora: encendido (programa ${cur+1})`:'Ahora: apagado por programación'; if(cur<0)col='#9aa0aa';}
+  el('text',{x:CX,y:116,'text-anchor':'middle',fill:col,'font-size':19,'font-weight':600},svg,estado);
+  const t=progTxt();
+  if(t&&w!==null) el('text',{x:CX,y:142,'text-anchor':'middle',fill:'#c5c9d0','font-size':16},svg,t.replace('Programado · ','Próximo: ').replace(/^Próximo: enciende/,'Próximo: enciende').replace(/^Próximo: apaga/,'Próximo: apaga'));
+  el('rect',{x:98,y:158,width:284,height:1.5,fill:'#2a2d33'});
+  if(!act.length) el('text',{x:CX,y:230,'text-anchor':'middle',fill:'#6b7078','font-size':17},svg,'No hay programas activos');
+  act.forEach((o,k)=>{ const y=180+k*52, q=o.q;
+    el('text',{x:112,y:y+16,'text-anchor':'start',fill:'#fff','font-size':18,'font-weight':700},svg,`${diasTxt(q.dias)}`);
+    el('text',{x:112,y:y+38,'text-anchor':'start',fill:'#9aa0aa','font-size':15},svg,`${hm(q.ini)} – ${hm(q.fin)}  ·  ${q.modo?'Ropa':q.obj+' %  ·  vent. '+(q.fan?'alta':'baja')}`); });
+  el('text',{x:CX,y:430,'text-anchor':'middle',fill:'#555a62','font-size':13},svg,'Toca para cerrar');
+  const h=el('rect',{x:0,y:0,width:480,height:480,fill:'transparent',class:'btn',style:'cursor:pointer'});
+  h.addEventListener('click',()=>{clearTimeout(progResT);S.pantalla='principal';dibujar();});
+}
+function dibujarProg(){
+  el('text',{x:CX,y:76,'text-anchor':'middle',fill:'#fff','font-size':24,'font-weight':600},svg,'Programación');
+  const sinHora=minutosSemana()===null;
+  el('text',{x:CX,y:100,'text-anchor':'middle',fill:sinHora?'#f0b429':'#6b7078','font-size':13},svg,sinHora?'Sin hora: la programación no actúa':'Dentro del horario, encendido · fuera, apagado');
+  S.progs.forEach((q,i)=>{
+    const y=114+i*58, g=el('g',{class:'btn',style:'cursor:pointer'});
+    el('rect',{x:78,y:y,width:324,height:50,rx:14,fill:'#2a2d33',class:'fondo'},g);
+    el('text',{x:138,y:y+21,'text-anchor':'start',fill:q.on?'#fff':'#6b7078','font-size':19,'font-weight':700},g,`${diasTxt(q.dias)}`);
+    el('text',{x:138,y:y+40,'text-anchor':'start',fill:q.on?'#c5c9d0':'#555a62','font-size':16},g,`${hm(q.ini)} – ${hm(q.fin)}  ·  ${q.modo?'Ropa':q.obj+' %  ·  vent. '+(q.fan?'alta':'baja')}`);
+    g.addEventListener('click',()=>{S.progSel=i;S.pantalla='progEd';dibujar();});
+    const t=el('g',{class:'btn',style:'cursor:pointer'});                       // interruptor del programa
+    el('rect',{x:92,y:y+14,width:34,height:22,rx:11,fill:q.on?PAL().cool:'#555a62'},t);
+    el('circle',{cx:q.on?114:104,cy:y+25,r:8,fill:'#fff'},t);
+    t.addEventListener('click',ev=>{ev.stopPropagation();q.on=!q.on;progReevaluar();dibujar();});
+  });
+  botonCirc(CX-60,420,26,PATH_ATRAS(CX-60,420),()=>{S.pantalla='ajustes';dibujar();});
+  if(S.progs.length<4) botonCirc(CX+60,420,26,'+',()=>{S.progs.push({on:true,dias:[1,1,1,1,1,0,0],ini:8*60,fin:20*60,obj:50,modo:0,fan:1});S.progSel=S.progs.length-1;S.pantalla='progEd';dibujar();});
+}
+function segmento(cx,y,w,opc,sel,fn,colSel){      // interruptor de varias posiciones
+  const x=cx-w/2, n=opc.length, wi=w/n;
+  el('rect',{x:x,y:y,width:w,height:30,rx:15,fill:'#2a2d33'});
+  el('rect',{x:x+sel*wi,y:y,width:wi,height:30,rx:15,fill:colSel||PAL().auto});
+  opc.forEach((t,i)=>{
+    el('text',{x:x+wi*(i+.5),y:y+20,'text-anchor':'middle',fill:'#fff','font-size':14,'font-weight':600},svg,t);
+    const h=el('rect',{x:x+i*wi,y:y,width:wi,height:30,fill:'transparent',class:'btn',style:'cursor:pointer'});
+    h.addEventListener('click',()=>{fn(i);progReevaluar();despertar();dibujar();});});
+}
+function dibujarProgEd(){
+  const q=S.progs[S.progSel]; if(!q){S.pantalla='prog';return dibujarProg();}
+  el('text',{x:CX,y:68,'text-anchor':'middle',fill:'#fff','font-size':20,'font-weight':600},svg,'Programa '+(S.progSel+1));
+  LET.forEach((l,i)=>{const x=CX-135+i*45, g=el('g',{class:'btn',style:'cursor:pointer'});
+    el('circle',{cx:x,cy:106,r:18,fill:q.dias[i]?PAL().cool:'#3a3f47',class:'fondo'},g);
+    el('text',{x:x,y:113,'text-anchor':'middle',fill:q.dias[i]?'#0b1016':'#fff','font-size':17,'font-weight':700},g,l);
+    g.addEventListener('click',()=>{q.dias[i]=q.dias[i]?0:1;progReevaluar();dibujar();});});
+  const col=(x,titulo,campo)=>{
+    el('text',{x:x,y:150,'text-anchor':'middle',fill:'#9aa0aa','font-size':13,'letter-spacing':2},svg,titulo);
+    const fl=(y,arriba,paso)=>{const g=el('g',{class:'btn',style:'cursor:pointer'});
+      el('circle',{cx:x,cy:y,r:17,fill:'#3a3f47',class:'fondo'},g);
+      el('path',{d:arriba?`M ${x-8} ${y+4} L ${x} ${y-5} L ${x+8} ${y+4}`:`M ${x-8} ${y-4} L ${x} ${y+5} L ${x+8} ${y-4}`,stroke:'#fff','stroke-width':4,fill:'none','stroke-linecap':'round','stroke-linejoin':'round'},g);
+      repetir(g,()=>{q[campo]=(q[campo]+paso+1440)%1440;progReevaluar();despertar();dibujar();});};
+    fl(176,true,30);
+    el('text',{x:x,y:228,'text-anchor':'middle',fill:'#fff','font-size':40,'font-weight':700},svg,hm(q[campo]));
+    fl(256,false,-30);};
+  col(CX-100,'DESDE','ini'); col(CX+100,'HASTA','fin');
+  // qué hace dentro del periodo: modo, humedad objetivo y ventilador
+  segmento(CX-86,290,150,['Auto','Ropa'],q.modo,i=>{q.modo=i;},q.modo?'#b48cff':null);
+  segmento(CX+86,290,150,['Vent. baja','Vent. alta'],q.modo?1:q.fan,i=>{if(!q.modo)q.fan=i;},q.modo?'#555a62':null);
+  if(q.modo){
+    el('text',{x:CX,y:352,'text-anchor':'middle',fill:'#b48cff','font-size':19,'font-weight':600},svg,'Secado de ropa · 35 % · vent. alta');
+  } else {
+    const mm=(x,t,d)=>botonCirc(x,346,16,t,()=>{q.obj=Math.max(30,Math.min(80,q.obj+d));progReevaluar();dibujar();});
+    mm(CX-118,'−',-1); mm(CX+118,'+',1);
+    el('text',{x:CX,y:353,'text-anchor':'middle',fill:'#fff','font-size':20,'font-weight':600},svg,`Objetivo ${q.obj} %`);
+  }
+  botonCirc(CX-70,424,26,PATH_OK(CX-70,424),()=>{S.pantalla='prog';dibujar();});
+  botonCirc(CX+70,424,26,'×',()=>{S.progs.splice(S.progSel,1);progReevaluar();S.pantalla='prog';dibujar();},'#a33a3a');
+}
+
+function dibujarBrillo(){
+  el('text',{x:CX,y:84,'text-anchor':'middle',fill:'#fff','font-size':26,'font-weight':600},svg,'Brillo');
+  // sol
+  const sol=el('g',{'pointer-events':'none'});
+  el('circle',{cx:CX,cy:150,r:14,fill:'#f0b429'},sol);
+  for(let k=0;k<8;k++){const a=k*45*Math.PI/180;el('line',{x1:CX+Math.cos(a)*22,y1:150+Math.sin(a)*22,x2:CX+Math.cos(a)*(22+(S.brillo/100)*14),y2:150+Math.sin(a)*(22+(S.brillo/100)*14),stroke:'#f0b429','stroke-width':3,'stroke-linecap':'round'},sol);}
+  el('text',{x:CX,y:262,'text-anchor':'middle',fill:'#fff','font-size':84,'font-weight':700},svg,S.brillo+' %');
+  const bx=CX-110,bw=220;
+  el('rect',{x:bx,y:296,width:bw,height:12,rx:6,fill:'#2a2d33'});
+  el('rect',{x:bx,y:296,width:Math.max(12,bw*(S.brillo-10)/90),height:12,rx:6,fill:'#f0b429'});
+  const mm=(x,t,d)=>{const g=botonCirc(x,262,30,t,()=>{},null); repetir(g,()=>{S.brillo=Math.max(10,Math.min(100,S.brillo+d));despertar();dibujar();});};
+  mm(CX-128,'−',-5); mm(CX+128,'+',5);
+  botonCirc(CX,404,28,PATH_OK(CX,404),()=>{S.pantalla='ajustes';dibujar();});
+}
+function dibujarAjustes(){
+  el('text',{x:CX,y:62,'text-anchor':'middle',fill:'#fff','font-size':22,'font-weight':600},svg,'Ajustes');
+  const g=el('g',{class:'btn'});
+  el('rect',{x:90,y:74,width:300,height:40,rx:20,fill:S.vinc?'#4a3f1a':'#3a3f47',class:'fondo'},g);
+  el('text',{x:CX,y:100,'text-anchor':'middle',fill:S.vinc?'#f0b429':'#fff','font-size':S.vinc?15:19,'font-weight':600},g,S.vinc?'Vinculando… acércalo al coordinador':'Vincular Zigbee');
+  g.addEventListener('click',()=>{enviarPair();S.vinc=true;dibujar();setTimeout(()=>{S.vinc=false;if(S.pantalla==='ajustes')dibujar();},30000);});
+  const fila=(y,texto,fn)=>{const q=el('g',{class:'btn'});
+    el('rect',{x:90,y:y,width:300,height:32,rx:16,fill:'#3a3f47',class:'fondo'},q);
+    el('text',{x:CX,y:y+22,'text-anchor':'middle',fill:'#fff','font-size':17},q,texto);
+    q.addEventListener('click',()=>{fn();despertar();dibujar();});};
+  fila(124,'Estilo: '+ESTILOS[S.estilo],()=>{const k=Object.keys(ESTILOS);S.estilo=k[(k.indexOf(S.estilo)+1)%k.length];$('estilo').value=S.estilo;});
+  fila(160,'Modo: '+TEMAS[TEMA],()=>{TEMA=TEMA==='vivo'?'neutro':'vivo';$('tema').value=TEMA;aplicarTema();});
+  fila(196,'Brillo: '+S.brillo+' %',()=>{S.pantalla='brillo';});
+  fila(232,'Hora: '+hhmm()+(S.zb?' · Zigbee':''),()=>{horaTmp=null;S.pantalla='hora';});
+  const nAct=S.progs.filter(q=>q.on).length;
+  fila(268,'Programación: '+(nAct?nAct+(nAct>1?' activas':' activa'):'sin programas'),()=>{S.pantalla='prog';});
+  fila(304,'Bloquear pantalla',()=>{S.bloq=true;S.pantalla='principal';});
+  const b=el('g',{class:'btn'});
+  el('circle',{cx:CX,cy:400,r:28,fill:'#3a3f47',class:'fondo'},b);
+  el('path',{d:`M ${CX+8} ${400-13} L ${CX-8} 400 L ${CX+8} ${400+13}`,stroke:'#fff','stroke-width':5,fill:'none','stroke-linecap':'round','stroke-linejoin':'round'},b);
+  b.addEventListener('click',()=>{S.pantalla='principal';dibujar();});
+}
+
+
+// ---------- arrastre y toque del aro (los manejadores viven en el <svg>, que no se recrea) ----------
+let arrastrando=false;
+function objetivoDesde(ev){
+  const r=svg.getBoundingClientRect();
+  const x=(ev.clientX-r.left)/r.width*480-CX, y=(ev.clientY-r.top)/r.height*480-CY;
+  let ang=Math.atan2(y,x)*180/Math.PI; if(ang<0)ang+=360;    // 0..360, 0 = derecha, sentido horario
+  if(ang>45 && ang<135) ang = ang<90 ? 45 : 135;              // hueco de abajo: pegar al extremo más cercano
+  if(ang<=45) ang+=360;                                       // 0..45 -> 360..405
+  ang=Math.min(A1,Math.max(A0,ang));
+  return Math.round(30+(ang-A0)/(A1-A0)*50);
+}
+function enAro(ev){
+  const r=svg.getBoundingClientRect();
+  const x=(ev.clientX-r.left)/r.width*480-CX, y=(ev.clientY-r.top)/r.height*480-CY;
+  const d=Math.hypot(x,y);
+  return d>R-45 && d<R+30;                                    // banda ancha para el dedo
+}
+function ponerObjetivo(ev){
+  const v=objetivoDesde(ev);
+  if(v!==S.objetivo){S.objetivo=v;despertar();dibujar();enviarSet();}
+}
+svg.style.touchAction='none';
+svg.addEventListener('pointerdown',ev=>{
+  if(S.pantalla!=='principal'||S.sinAro||S.modo||ev.target.closest('.btn')||!enAro(ev))return;
+  arrastrando=true; svg.setPointerCapture(ev.pointerId); ponerObjetivo(ev);
+});
+svg.addEventListener('pointermove',ev=>{ if(arrastrando) ponerObjetivo(ev); });
+const soltar=()=>{arrastrando=false;};
+svg.addEventListener('pointerup',soltar);
+svg.addEventListener('pointercancel',soltar);
+
+for(const id of ['estado','rh','tmp','espera','nivel','sinnivel','zbest','wifiest','btest'])$(id).addEventListener('input',dibujar);
+$('zb').addEventListener('change',e=>{S.zb=e.target.checked;horaTmp=null;progReevaluar();despertar();dibujar();});
+$('corte').addEventListener('click',()=>{S.manual={base:null,t0:0};progUltimo=undefined;horaTmp=null;despertar();dibujar();});   // sin Zigbee la hora se pierde
+$('tema').addEventListener('change',e=>{TEMA=e.target.value;aplicarTema();despertar();dibujar();});
+$('estilo').addEventListener('change',e=>{S.estilo=e.target.value;S.pantalla='principal';despertar();dibujar();});
+$('logo').addEventListener('change',e=>{
+  const f=e.target.files[0]; if(!f)return;
+  const rd=new FileReader(); rd.onload=()=>{S.logo=rd.result; S.logoPropio=true; S.despiertaHasta=0; dibujar();}; rd.readAsDataURL(f);
+});
+aplicarTema();
+dibujar();
+</script>
+</body>
+</html>

@@ -1,0 +1,34 @@
+# --- Se genera solo al compilar ---
+build/
+managed_components/
+build_log.txt
+sdkconfig.anterior
+*.exe
+*.pdb
+__pycache__/
+*.pyc
+# fichero "nul" creado por error (nombre reservado de Windows)
+nul
+
+# --- KiCad: copias y ficheros locales ---
+*-backups/
+*.kicad_prl
+fp-info-cache
+_autosave-*
+*.lck
+
+# --- Fuera del repositorio público ---
+# Material de trabajo antiguo (capturas, binarios de terceros, rutas locales, datos personales)
+_trabajo/
+viejo/
+# Borradores de compras: llevan datos personales
+COMPRAS/
+# Hojas de datos de terceros (se enlazan, no se copian)
+actual/datasheets/*.pdf
+# Herramienta revisada y no instalada
+graphify*.zip
+graphify*/
+
+# --- Configuración local ---
+.claude/settings.local.json
+.vscode/

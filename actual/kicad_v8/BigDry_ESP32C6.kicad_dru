@@ -1,0 +1,16 @@
+(version 1)
+(rule "Red 230V a baja tension (8 mm)"
+  (condition "(A.NetClass == 'HV' || A.NetClass == 'HVF') && B.NetClass != 'HV' && B.NetClass != 'HVF' && B.NetName != '' && B.NetName != 'unconnected-*'")
+  (constraint clearance (min 8mm)))
+(rule "Pads sin red de la zona de red (patillas NC de reles, segundo pie de faston)"
+  (condition "(A.NetClass == 'HV' || A.NetClass == 'HVF') && (B.NetName == '' || B.NetName == 'unconnected-*') && B.Type == 'Pad'")
+  (constraint clearance (min 0.8mm)))
+(rule "Paso propio del conector J4 (JST VH, como la placa original)"
+  (condition "A.Type == 'Pad' && B.Type == 'Pad' && A.intersectsCourtyard('J4') && B.intersectsCourtyard('J4')")
+  (constraint clearance (min 1.2mm)))
+(rule "Reles G5Q: bobina frente a contactos (aislamiento certificado: fuga 6,4 mm, 4 kV)"
+  (condition "A.Type == 'Pad' && B.Type == 'Pad' && (A.NetClass == 'HV' || A.NetClass == 'HVF') && B.NetClass != 'HV' && B.NetClass != 'HVF' && B.NetName != 'unconnected-*' && ((A.memberOfFootprint('K2') && B.memberOfFootprint('K2')) || (A.memberOfFootprint('K3') && B.memberOfFootprint('K3')))")
+  (constraint clearance (min 6.4mm)))
+(rule "Conectores XH (J6, J7, J8, J9, J10) y PS1: basta un radio termico (ya van unidos por pista)"
+  (condition "A.Type == 'Pad' && (A.memberOfFootprint('J6') || A.memberOfFootprint('J8') || A.memberOfFootprint('J9') || A.memberOfFootprint('J10') || A.memberOfFootprint('J11') || A.memberOfFootprint('J7') || A.memberOfFootprint('PS1'))")
+  (constraint min_resolved_spokes 1))

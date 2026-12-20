@@ -1,0 +1,1 @@
+tu cometido es llevar a reparar el deshumidifcador, siendo consciente de que todas las pruebas tienen que estas contrastadas antes de llevarlas a la ejecuacion real y fisiaca de las placas y circuitos electronicos. vete registrando todo los logros y si en elgun momento tienes que cambiar algo cambialo tambien en tu memoria para no fallar.
