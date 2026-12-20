@@ -62,29 +62,29 @@
   </g>
 
   <!-- rejillas de entrada de aire, una a cada lado de la columna -->
-  <g transform="translate(168 140)">
+  <g transform="translate(144 140)">
     <rect x="0" y="0" width="58" height="320" rx="16" fill="url(#rejilla)" stroke="#b3bbc3" stroke-width="2"/>
     <use href="#lamas"/>
   </g>
-  <g transform="translate(286 140)">
+  <g transform="translate(310 140)">
     <rect x="0" y="0" width="58" height="320" rx="16" fill="url(#rejilla)" stroke="#b3bbc3" stroke-width="2"/>
     <use href="#lamas"/>
   </g>
 
   <!-- columna central -->
-  <path d="M232 30 L 232 470 C 232 482 243 488 256 488 C 269 488 280 482 280 470 L 280 30 Z"
+  <path d="M232 108 L 232 470 C 232 482 243 488 256 488 C 269 488 280 482 280 470 L 280 108 Z"
         fill="url(#columna)" stroke="#9aa3ab" stroke-width="2.5"/>
-  <ellipse cx="256" cy="30" rx="24" ry="8" fill="#eef1f3" stroke="#9aa3ab" stroke-width="2.5"/>
+  <ellipse cx="256" cy="108" rx="24" ry="8" fill="#eef1f3" stroke="#9aa3ab" stroke-width="2.5"/>
 
   <!-- pantalla redonda (la nueva) en lo alto de la columna -->
-  <circle cx="256" cy="76" r="26" fill="#8f99a3"/>
-  <circle cx="256" cy="76" r="22" fill="url(#pantalla)"/>
-  <circle cx="256" cy="76" r="17" fill="none" stroke="#2fa7e0" stroke-width="3.5"
-          stroke-dasharray="80 120" stroke-linecap="round" transform="rotate(130 256 76)"/>
-  <text x="256" y="81" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="600"
+  <circle cx="256" cy="152" r="26" fill="#8f99a3"/>
+  <circle cx="256" cy="152" r="22" fill="url(#pantalla)"/>
+  <circle cx="256" cy="152" r="17" fill="none" stroke="#2fa7e0" stroke-width="3.5"
+          stroke-dasharray="80 120" stroke-linecap="round" transform="rotate(130 256 152)"/>
+  <text x="256" y="157" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="600"
         fill="#e8f4ff" text-anchor="middle">55%</text>
 
   <!-- brillo vertical del cuerpo -->
-  <path d="M148 140 C 146 240 148 340 154 446" stroke="#ffffff" stroke-width="9" stroke-linecap="round"
-        fill="none" opacity="0.7"/>
+  <path d="M215 150 C 214 250 215 350 218 450" stroke="#ffffff" stroke-width="7" stroke-linecap="round"
+        fill="none" opacity="0.8"/>
 </svg>
