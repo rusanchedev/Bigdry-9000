@@ -1,40 +1,84 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <!-- BigDry 9000 dibujado a mano (forma del aparato real), con la pantalla redonda de la placa nueva. -->
   <defs>
     <linearGradient id="cuerpo" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#e9edf1"/>
-      <stop offset="0.5" stop-color="#ffffff"/>
-      <stop offset="1" stop-color="#d9dee4"/>
+      <stop offset="0" stop-color="#dfe3e8"/>
+      <stop offset="0.35" stop-color="#ffffff"/>
+      <stop offset="0.8" stop-color="#f1f3f5"/>
+      <stop offset="1" stop-color="#cfd5db"/>
     </linearGradient>
-    <linearGradient id="deposito" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#cfd6de"/>
-      <stop offset="1" stop-color="#b8c2cc"/>
+    <linearGradient id="columna" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#b9c0c7"/>
+      <stop offset="0.45" stop-color="#f7f8f9"/>
+      <stop offset="0.7" stop-color="#d4d9de"/>
+      <stop offset="1" stop-color="#9ea6ae"/>
+    </linearGradient>
+    <linearGradient id="tapa" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f4f6f8"/>
+      <stop offset="1" stop-color="#dde2e7"/>
+    </linearGradient>
+    <linearGradient id="rejillaLat" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#e4e8ec"/>
+      <stop offset="1" stop-color="#c9d0d6"/>
     </linearGradient>
     <radialGradient id="pantalla" cx="0.5" cy="0.45" r="0.6">
       <stop offset="0" stop-color="#1d2a3a"/>
-      <stop offset="1" stop-color="#0b121b"/>
+      <stop offset="1" stop-color="#070c12"/>
     </radialGradient>
+    <clipPath id="recorteTapa">
+      <ellipse cx="300" cy="82" rx="106" ry="34"/>
+    </clipPath>
   </defs>
-  <!-- sombra -->
-  <ellipse cx="256" cy="478" rx="150" ry="14" fill="#000" opacity="0.12"/>
-  <!-- cuerpo -->
-  <rect x="116" y="36" width="280" height="436" rx="34" fill="url(#cuerpo)" stroke="#aab3bd" stroke-width="4"/>
-  <!-- rejilla de salida de aire -->
-  <rect x="146" y="62" width="220" height="70" rx="14" fill="#c3cad2"/>
-  <g stroke="#8d97a2" stroke-width="6" stroke-linecap="round">
-    <line x1="166" y1="80" x2="346" y2="80"/>
-    <line x1="166" y1="97" x2="346" y2="97"/>
-    <line x1="166" y1="114" x2="346" y2="114"/>
+
+  <!-- sombra en el suelo -->
+  <ellipse cx="286" cy="490" rx="140" ry="13" fill="#000" opacity="0.13"/>
+
+  <!-- cuerpo ovalado -->
+  <path d="M184 84 C 184 58 240 44 300 44 C 360 44 416 58 416 84
+           L 404 450 C 404 474 352 488 296 488 C 240 488 194 474 194 450 Z"
+        fill="url(#cuerpo)" stroke="#b3bbc3" stroke-width="3"/>
+
+  <!-- tapa superior con la rejilla de salida -->
+  <ellipse cx="300" cy="84" rx="116" ry="40" fill="url(#tapa)" stroke="#b3bbc3" stroke-width="3"/>
+  <g clip-path="url(#recorteTapa)" stroke="#a7b0b9" stroke-width="3.5" stroke-linecap="round">
+    <line x1="180" y1="56" x2="420" y2="56"/>
+    <line x1="180" y1="64" x2="420" y2="64"/>
+    <line x1="180" y1="72" x2="420" y2="72"/>
+    <line x1="180" y1="80" x2="420" y2="80"/>
+    <line x1="180" y1="88" x2="420" y2="88"/>
+    <line x1="180" y1="96" x2="420" y2="96"/>
+    <line x1="180" y1="104" x2="420" y2="104"/>
+    <line x1="180" y1="112" x2="420" y2="112"/>
+    <line x1="180" y1="120" x2="420" y2="120"/>
   </g>
-  <!-- pantalla redonda -->
-  <circle cx="256" cy="222" r="66" fill="#9aa4ae"/>
-  <circle cx="256" cy="222" r="58" fill="url(#pantalla)"/>
-  <circle cx="256" cy="222" r="47" fill="none" stroke="#2fa7e0" stroke-width="7" stroke-dasharray="210 300" transform="rotate(130 256 222)" stroke-linecap="round"/>
-  <text x="256" y="236" font-family="Segoe UI, Arial, sans-serif" font-size="40" font-weight="600" fill="#e8f4ff" text-anchor="middle">55%</text>
-  <!-- marca -->
-  <text x="256" y="322" font-family="Segoe UI, Arial, sans-serif" font-size="30" font-weight="700" fill="#4a5560" text-anchor="middle" letter-spacing="2">BIGDRY</text>
-  <text x="256" y="348" font-family="Segoe UI, Arial, sans-serif" font-size="18" fill="#7a8590" text-anchor="middle" letter-spacing="6">9000</text>
-  <!-- depósito -->
-  <rect x="140" y="370" width="232" height="84" rx="16" fill="url(#deposito)" stroke="#9aa4ae" stroke-width="3"/>
-  <rect x="226" y="382" width="60" height="10" rx="5" fill="#8d97a2"/>
-  <path d="M256 404 C 245 420 238 428 238 437 a 18 18 0 0 0 36 0 C 274 428 267 420 256 404 Z" fill="#2fa7e0"/>
+
+  <!-- rejilla lateral de entrada de aire -->
+  <path d="M336 150 C 336 140 344 134 354 134 L 382 134 C 392 134 398 140 398 150
+           L 394 432 C 394 446 388 454 376 456 L 356 458 C 344 458 338 450 338 438 Z"
+        fill="url(#rejillaLat)" stroke="#b3bbc3" stroke-width="2"/>
+  <g stroke="#aab3bc" stroke-width="2.5" stroke-linecap="round">
+    <line x1="347" y1="146" x2="348" y2="446"/>
+    <line x1="355" y1="142" x2="356" y2="450"/>
+    <line x1="363" y1="140" x2="364" y2="452"/>
+    <line x1="371" y1="140" x2="371" y2="452"/>
+    <line x1="379" y1="141" x2="378" y2="450"/>
+    <line x1="387" y1="144" x2="385" y2="446"/>
+  </g>
+
+  <!-- columna delantera izquierda -->
+  <path d="M150 34 L 150 462 C 150 476 164 484 179 484 C 194 484 208 476 208 462 L 208 34 Z"
+        fill="url(#columna)" stroke="#9aa3ab" stroke-width="2.5"/>
+  <ellipse cx="179" cy="34" rx="29" ry="10" fill="#eef1f3" stroke="#9aa3ab" stroke-width="2.5"/>
+
+  <!-- pantalla redonda (la nueva) en lo alto de la columna -->
+  <circle cx="179" cy="84" r="26" fill="#8f99a3"/>
+  <circle cx="179" cy="84" r="22" fill="url(#pantalla)"/>
+  <circle cx="179" cy="84" r="17" fill="none" stroke="#2fa7e0" stroke-width="3.5"
+          stroke-dasharray="80 120" stroke-linecap="round" transform="rotate(130 179 84)"/>
+  <text x="179" y="89" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="600"
+        fill="#e8f4ff" text-anchor="middle">55%</text>
+
+  <!-- brillo vertical del cuerpo -->
+  <path d="M240 140 C 238 240 240 340 246 446" stroke="#ffffff" stroke-width="10" stroke-linecap="round"
+        fill="none" opacity="0.7"/>
 </svg>
