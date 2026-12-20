@@ -79,6 +79,23 @@ Si se agotan, vale cualquier TR5 de acción lenta ("T") de la misma corriente y 
    coinciden con la serigrafía.
 3. Revisa el stock: puede cambiar entre hoy y el día del pedido.
 
+## Opción elegida (20 de diciembre de 2026): montar solo la cara de arriba
+
+JLCPCB monta solo lo difícil, que está todo arriba: el ESP32 (U1), el USB-C (J11), los pulsadores
+(SW4, SW5), Q6, R28 y C13. El resto se suelda a mano con piezas de LCSC.
+
+- Ficheros: `BOM_cara_superior_JLC_BigDry_v8.csv` y `CPL_cara_superior_BigDry_v8.csv`.
+- Opciones: **Economic**, cara **Top**, 2 placas montadas (el mínimo) de 5. Economic solo se
+  puede elegir con acabado **HASL sin plomo**; con OSP aparece desactivado.
+- Activar «Confirm Parts Placement» para que un técnico revise los giros antes de montar.
+- Quedan para soldar a mano 68 piezas: 47 SMD de abajo (0805, SOD-123, SMA, SOT-23; las más
+  delicadas son U2 SOT-23-6 y U7 SOT-23-5) y 21 de inserción.
+- El zumbador BZ1 JLCPCB no lo monta en ningún caso (lo trata como «montaje mecánico»).
+- Coste estimado (sin presupuesto cerrado): 85–110 € con piezas de LCSC, envíos e IVA.
+
+Comprobación de stock (20 dic 2026): todas las piezas con stock; el zumbador C6888765 solo tenía
+93 unidades y el fusible T4A C3162009 solo 4. Script: `scripts/jlc_stock.py`.
+
 ## Solo SMD (alternativa más barata)
 
 - `BOM_SMD_JLC_BigDry_v8.csv` y `CPL_SMD_BigDry_v8.csv`: las 54 piezas SMD. Con esto te
